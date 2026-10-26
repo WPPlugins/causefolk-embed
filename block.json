@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "causefolk-embed/embed",
+  "title": "Causefolk Embed",
+  "category": "embed",
+  "icon": "groups",
+  "description": "Shows your Causefolk opportunities and shift sign-up.",
+  "keywords": ["causefolk", "volunteers", "shifts", "opportunities"],
+  "version": "2.2.0",
+  "textdomain": "causefolk-embed",
+  "attributes": {
+    "opportunity": { "type": "string", "default": "" },
+    "accent": { "type": "string", "default": "" },
+    "lang": { "type": "string", "default": "" }
+  },
+  "supports": { "html": false },
+  "editorScript": "causefolk_embed_block_editor"
+}
