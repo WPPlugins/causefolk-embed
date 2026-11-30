@@ -3,7 +3,7 @@
  * Plugin Name:       Causefolk Embed
  * Plugin URI:        https://causefolk.com/blog/signups-on-your-own-website
  * Description:       Put your Causefolk shift sign-up on any page of your site with a block or a shortcode. Your folk sign up without leaving your website.
- * Version:           2.2.0
+ * Version:           2.2.2
  * Requires at least: 6.4
  * Requires PHP:      8.0
  * Author:            Causefolk
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /** The plugin's version, also the cache-busting version of the block's editor script; keep it equal to the header's. */
-const CAUSEFOLK_EMBED_VERSION             = '2.2.0';
+const CAUSEFOLK_EMBED_VERSION             = '2.2.2';
 /** The production root domain of the Causefolk service. The Root domain setting overrides it (staging, self-hosted, local development). */
 const CAUSEFOLK_EMBED_DEFAULT_ROOT_DOMAIN = 'causefolk.com';
 const CAUSEFOLK_EMBED_DEV_ROOT_HOSTNAME   = 'localtest.me';
@@ -524,14 +524,14 @@ function causefolk_embed_render_settings_page(): void {
 					<code class="causefolk-embed-code">[causefolk_embed]</code>
 					<p><?php echo esc_html__( 'Show one cause only, change the accent color, or open in Spanish:', 'causefolk-embed' ); ?></p>
 					<code class="causefolk-embed-code">[causefolk_embed opportunity="00000000-0000-0000-0000-000000000000" accent="#ff6a3d" lang="es"]</code>
-					<p class="description"><?php echo esc_html__( 'opportunity is the ID in the snippet on the cause page of your Causefolk admin; accent is a #rrggbb color; lang is en or es and overrides the Language setting. Invalid values are ignored.', 'causefolk-embed' ); ?></p>
+					<p class="description"><?php echo esc_html__( 'opportunity is the ID shown in the "Embed this opportunity" card on that opportunity\'s page in your Causefolk admin; accent is a #rrggbb color; lang is en or es and overrides the Language setting. Invalid values are ignored.', 'causefolk-embed' ); ?></p>
 				</div>
 			</div>
 			<aside class="causefolk-embed-panel" aria-labelledby="causefolk-embed-panel-heading">
 				<?php if ( '' === $slug ) : ?>
 					<h2 id="causefolk-embed-panel-heading"><?php echo esc_html__( 'Run your cause.', 'causefolk-embed' ); ?> <em><?php echo esc_html__( 'Keep your folk.', 'causefolk-embed' ); ?></em></h2>
 					<p><?php echo esc_html__( 'Causefolk is where the people behind a cause get organized: publish shifts, take sign-ups on your site or ours, remind your folk by email or text, and keep attendance and hours straight.', 'causefolk-embed' ); ?></p>
-					<p><?php echo esc_html__( 'Start with a free trial, then one plan. No card needed to begin.', 'causefolk-embed' ); ?></p>
+					<p><?php echo esc_html__( 'Start with a free trial, then pick the plan that fits. No card needed to begin.', 'causefolk-embed' ); ?></p>
 					<p>
 						<a class="button button-primary" href="<?php echo esc_url( $signup_url ); ?>"><?php echo esc_html__( 'Start your free trial', 'causefolk-embed' ); ?></a>
 						<a class="button" href="<?php echo esc_url( causefolk_embed_connect_url() ); ?>"><?php echo esc_html__( 'I already have an organization', 'causefolk-embed' ); ?></a>

@@ -2,9 +2,9 @@
 Contributors: causefolk, elevation1support
 Tags: volunteers, volunteer management, shifts, sign up, nonprofit
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 2.2.0
+Stable tag: 2.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,7 +58,7 @@ From the Settings page of your Causefolk admin, which shows the embed snippet; t
 
 = Can I show a single cause on its own page? =
 
-Yes. Use the block's "Opportunity ID" field or `[causefolk_embed opportunity="…"]` with the ID shown in the snippet on that cause's page in your Causefolk admin.
+Yes. Use the block's "Opportunity ID" field or `[causefolk_embed opportunity="…"]` with the ID shown in the "Embed this opportunity" card on that opportunity's page in your Causefolk admin.
 
 = Does the embed follow my site's language? =
 
@@ -81,6 +81,12 @@ The plugin itself collects nothing: it stores four settings in your WordPress da
 5. The Plugins screen with the Settings and View details links.
 
 == Changelog ==
+
+= 2.2.2 =
+* Updated the signup text for the new plans.
+
+= 2.2.1 =
+* The FAQ and settings page say where an opportunity's ID is found (the "Embed this opportunity" card on the opportunity's page).
 
 = 2.2.0 =
 * The wordpress.org listing: a full readme with the description, installation steps, FAQ, screenshots and changelog, plus the banner and icon assets.

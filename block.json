@@ -7,7 +7,7 @@
   "icon": "groups",
   "description": "Shows your Causefolk opportunities and shift sign-up.",
   "keywords": ["causefolk", "volunteers", "shifts", "opportunities"],
-  "version": "2.2.0",
+  "version": "2.2.2",
   "textdomain": "causefolk-embed",
   "attributes": {
     "opportunity": { "type": "string", "default": "" },
