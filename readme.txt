@@ -4,7 +4,7 @@ Tags: volunteers, volunteer management, shifts, sign up, nonprofit
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 2.3.0
+Stable tag: 2.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,6 +18,7 @@ Put your Causefolk shift sign-up on any page of your site. Your folk sign up for
 
 * Adds a "Causefolk Embed" block and a `[causefolk_embed]` shortcode that show your causes and their shifts, with sign-up, on any page or post.
 * Shows one cause only when you want a dedicated page (`opportunity="â€¦"`), matches your accent color (`accent="#rrggbb"`), opens in English or Spanish (`lang="en|es"`), and opens on the list of causes or on a calendar of shifts (`view="list|calendar"`).
+* Shows your members-only opportunities only to the visitors your site says are members: people logged in to your site, visitors who entered the password of a protected page, or everyone on pages another plugin already limits to members.
 * Keeps a short settings page under **Causefolk** in your admin menu, with links to your Causefolk dashboard and portal once you enter your organization slug.
 
 **What Causefolk does for you**
@@ -64,6 +65,12 @@ Yes. Use the block's "Opportunity ID" field or `[causefolk_embed opportunity="â€
 
 Yes. Visitors can always switch between the list of causes and a calendar of shifts. To open on the calendar, choose "Calendar of shifts" under "First view" in the block's sidebar, or use `[causefolk_embed view="calendar"]`. Left alone, the embed opens on the view chosen in your Causefolk admin, under Settings.
 
+= Can some opportunities be for members only? =
+
+Yes. In your Causefolk admin, set an opportunity's "Who can see it" to "Members only". It leaves your volunteer site and shows only inside this embed, to visitors your WordPress site says are members. An owner creates a members key in Causefolk under Settings, in the "Members-only opportunities" card, and pastes it under Causefolk in the WordPress admin menu. There you choose who is a member: anyone logged in to your site, visitors who entered the password of a password-protected page that holds the embed, or everyone who can see the embed on pages you list (use this only for pages another plugin already limits to members). Developers can decide with the `causefolk_embed_is_member` filter.
+
+For a member, the plugin adds a signed pass to the embed. It lasts two hours (the `causefolk_embed_pass_lifetime` filter changes that, from 5 minutes to 24 hours), names no person, and is checked by Causefolk. The key never leaves your server. Pages shown to members are marked as not cacheable; if your host caches pages, ask it to skip the members pages, since a cached page would carry a member's pass to other visitors until it ends.
+
 = Does the embed follow my site's language? =
 
 The Language setting chooses the language the embed opens in: English, Spanish, or the volunteer language set in Causefolk. The block and the shortcode can override it per page. Visitors can always switch language inside the embed.
@@ -74,7 +81,7 @@ The plugin prints nothing until an organization slug is saved. Administrators se
 
 = What data does the plugin collect? =
 
-The plugin itself collects nothing: it stores four settings in your WordPress database and prints a script tag. The script and the sign-up form come from the Causefolk service, so a page that contains the embed loads it from causefolk.com in the visitor's browser (see External services below), and the service handles the data your volunteers enter under its Privacy Policy.
+The plugin itself collects nothing: it stores its settings in your WordPress database (the organization slug, the language, the address of the service and, when you use members-only opportunities, the members key and who counts as a member) and prints a script tag. For a visitor your site says is a member, the tag carries a short-lived signed pass that says only "a member of this site": no name, email or user ID. The script and the sign-up form come from the Causefolk service, so a page that contains the embed loads it from causefolk.com in the visitor's browser (see External services below), and the service handles the data your volunteers enter under its Privacy Policy.
 
 == Screenshots ==
 
@@ -85,6 +92,9 @@ The plugin itself collects nothing: it stores four settings in your WordPress da
 5. The Plugins screen with the Settings and View details links.
 
 == Changelog ==
+
+= 2.4.0 =
+* Members-only opportunities: paste the members key from Causefolk and choose who is a member (anyone logged in, visitors who entered a protected page's password, or everyone on pages you list). Members see the opportunities marked "Members only" in Causefolk; everyone else sees the public ones. Developers: the `causefolk_embed_is_member` and `causefolk_embed_pass_lifetime` filters.
 
 = 2.3.0 =
 * First view: a "First view" option on the block and a `view` attribute on the shortcode (`list` or `calendar`) choose whether the list of causes opens on the list or on the calendar of shifts. Left alone, the embed follows the view chosen in Causefolk.

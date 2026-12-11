@@ -3,7 +3,7 @@
  * Plugin Name:       Causefolk Embed
  * Plugin URI:        https://causefolk.com/blog/signups-on-your-own-website
  * Description:       Put your Causefolk shift sign-up on any page of your site with a block or a shortcode. Your folk sign up without leaving your website.
- * Version:           2.3.0
+ * Version:           2.4.0
  * Requires at least: 6.4
  * Requires PHP:      8.0
  * Author:            Causefolk
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /** The plugin's version, also the cache-busting version of the block's editor script; keep it equal to the header's. */
-const CAUSEFOLK_EMBED_VERSION             = '2.3.0';
+const CAUSEFOLK_EMBED_VERSION             = '2.4.0';
 /** The production root domain of the Causefolk service. The Root domain setting overrides it (staging, self-hosted, local development). */
 const CAUSEFOLK_EMBED_DEFAULT_ROOT_DOMAIN = 'causefolk.com';
 const CAUSEFOLK_EMBED_DEV_ROOT_HOSTNAME   = 'localtest.me';
@@ -34,6 +34,12 @@ const CAUSEFOLK_EMBED_LANGUAGES           = array( 'en', 'es' );
 const CAUSEFOLK_EMBED_VIEWS               = array( 'list', 'calendar' );
 const CAUSEFOLK_EMBED_HOST_PATTERN        = '/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?::\d{1,5})?$/';
 const CAUSEFOLK_EMBED_MENU_SLUG           = 'causefolk-embed';
+// The members key an owner creates in Causefolk (Settings, "Members-only opportunities"), shown there once.
+const CAUSEFOLK_EMBED_MEMBERS_KEY_PATTERN = '/^cfpass_[A-Za-z0-9_-]{43}$/';
+// How long a members pass lasts unless the `causefolk_embed_pass_lifetime` filter says otherwise, and its bounds (seconds).
+const CAUSEFOLK_EMBED_PASS_LIFETIME       = 7200;
+const CAUSEFOLK_EMBED_PASS_LIFETIME_MIN   = 300;
+const CAUSEFOLK_EMBED_PASS_LIFETIME_MAX   = 86400;
 
 /* ---------------------------------------------------------------------------------------------
  * Service addresses (shared by the renderer and the admin page)
@@ -136,6 +142,107 @@ function causefolk_embed_view( $value ): string {
 }
 
 /* ---------------------------------------------------------------------------------------------
+ * Members pass (2.4.0): opens the opportunities an organization marked "Members only"
+ * ------------------------------------------------------------------------------------------- */
+
+/** The saved members key, or '' when none is saved or the stored value is not a key. */
+function causefolk_embed_members_key(): string {
+	$key = get_option( 'causefolk_embed_members_key', '' );
+	return is_string( $key ) && preg_match( CAUSEFOLK_EMBED_MEMBERS_KEY_PATTERN, $key ) ? $key : '';
+}
+
+/** The page IDs whose every visitor counts as a member, from the setting. */
+function causefolk_embed_member_page_ids(): array {
+	$stored = get_option( 'causefolk_embed_members_page_ids', '' );
+	return '' === $stored || ! is_string( $stored ) ? array() : array_map( 'intval', explode( ',', $stored ) );
+}
+
+/**
+ * A pass for the organization `$slug` that ends at `$expires` (unix seconds), signed with the members
+ * key: `v1.{expires}.{signature}`. The Causefolk service checks the signature and the time; the pass
+ * names no person and nothing about this site.
+ */
+function causefolk_embed_sign_pass( string $key, string $slug, int $expires ): string {
+	$signature = hash_hmac( 'sha256', 'causefolk-embed-pass:v1:' . strtolower( $slug ) . ':' . $expires, $key, true );
+	// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- base64url of an HMAC, the pass format.
+	return 'v1.' . $expires . '.' . rtrim( strtr( base64_encode( $signature ), '+/', '-_' ), '=' );
+}
+
+/**
+ * Whether this site says the current visitor is a member, by the rules chosen in the settings: a
+ * logged-in user, a visitor who entered the password of the password-protected page being shown, or
+ * anyone who can see the embed on a listed page. The `causefolk_embed_is_member` filter decides last
+ * (arguments: the answer so far and the current post or null), for sites with their own member check.
+ */
+function causefolk_embed_visitor_is_member(): bool {
+	$post   = get_post();
+	$post   = $post instanceof WP_Post ? $post : null;
+	$member = '1' === get_option( 'causefolk_embed_members_logged_in', '' ) && is_user_logged_in();
+	if ( ! $member && null !== $post ) {
+		$member = ( '1' === get_option( 'causefolk_embed_members_password_pages', '' ) && '' !== (string) $post->post_password && ! post_password_required( $post ) )
+			|| in_array( (int) $post->ID, causefolk_embed_member_page_ids(), true );
+	}
+	return true === apply_filters( 'causefolk_embed_is_member', $member, $post );
+}
+
+/**
+ * The pass to put on the embed for this visitor, or '' for none: no members key saved, the visitor is
+ * not a member, or this is not a visitor's page view (the admin, the block editor's requests, a feed).
+ * A page that gets a pass is marked as not cacheable, so a page cache never hands it to the next visitor.
+ */
+function causefolk_embed_pass_for_visitor( string $slug ): string {
+	$key = causefolk_embed_members_key();
+	if ( '' === $key || is_admin() || is_feed() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+		return '';
+	}
+	if ( ! causefolk_embed_visitor_is_member() ) {
+		return '';
+	}
+	$lifetime = (int) apply_filters( 'causefolk_embed_pass_lifetime', CAUSEFOLK_EMBED_PASS_LIFETIME );
+	$lifetime = max( CAUSEFOLK_EMBED_PASS_LIFETIME_MIN, min( CAUSEFOLK_EMBED_PASS_LIFETIME_MAX, $lifetime ) );
+	causefolk_embed_do_not_cache();
+	return causefolk_embed_sign_pass( $key, $slug, time() + $lifetime );
+}
+
+/** Asks page caches to skip this response (the constant most cache plugins read) and, while still possible, sends no-cache headers. */
+function causefolk_embed_do_not_cache(): void {
+	if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+		define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the constant cache plugins look for.
+	}
+	if ( ! headers_sent() ) {
+		nocache_headers();
+	}
+}
+
+/**
+ * Whether this request is a member's view of a single page or post that holds the embed (the
+ * shortcode or the block), on a site with a members key: the page views whose embed will carry a pass.
+ */
+function causefolk_embed_member_page_view(): bool {
+	if ( '' === causefolk_embed_members_key() || ! is_singular() ) {
+		return false;
+	}
+	$post = get_post();
+	if ( ! $post instanceof WP_Post ) {
+		return false;
+	}
+	$has_embed = has_shortcode( (string) $post->post_content, 'causefolk_embed' ) || has_block( 'causefolk-embed/embed', $post );
+	return $has_embed && causefolk_embed_visitor_is_member();
+}
+
+/**
+ * Before any output: such a page view is sent with no-cache headers, so a cache in front of the site
+ * (the host's or a CDN's) does not keep a page that carries a pass. The renderer repeats this for
+ * embeds placed elsewhere (a widget, a template), where only the constant can still be set.
+ */
+function causefolk_embed_no_cache_for_members(): void {
+	if ( causefolk_embed_member_page_view() ) {
+		causefolk_embed_do_not_cache();
+	}
+}
+add_action( 'template_redirect', 'causefolk_embed_no_cache_for_members' );
+
+/* ---------------------------------------------------------------------------------------------
  * Renderer (shared by the shortcode and the block)
  * ------------------------------------------------------------------------------------------- */
 
@@ -145,7 +252,8 @@ function causefolk_embed_view( $value ): string {
  * language is the shortcode's or block's `lang` when valid, else the Language setting, else none
  * (the organization's volunteer language applies). `view` is the view the list of causes opens on
  * (for a single cause, the view its "All opportunities" link opens); none leaves it to the
- * organization's Causefolk settings.
+ * organization's Causefolk settings. A visitor this site says is a member also gets `data-pass`, the
+ * short-lived pass that opens the organization's members-only opportunities (see "Members pass").
  *
  * @param array $args Optional `opportunity` (UUID), `accent` (#rrggbb), `lang` (en, es) and `view` (list, calendar).
  */
@@ -182,6 +290,10 @@ function causefolk_embed_render_snippet( array $args ): string {
 	}
 	if ( '' !== $view ) {
 		$attributes[] = 'data-view="' . esc_attr( $view ) . '"';
+	}
+	$pass = causefolk_embed_pass_for_visitor( $slug );
+	if ( '' !== $pass ) {
+		$attributes[] = 'data-pass="' . esc_attr( $pass ) . '"';
 	}
 
 	return '<script ' . implode( ' ', $attributes ) . '></script>';
@@ -280,7 +392,75 @@ function causefolk_embed_sanitize_root_scheme( $value ): string {
 	return in_array( $value, array( 'auto', 'http', 'https' ), true ) ? $value : 'auto';
 }
 
+/**
+ * The members key field: left empty it keeps the saved key (the field never shows it), a valid key
+ * replaces it, anything else is refused, and the "Remove the saved key" box clears it.
+ */
+function causefolk_embed_sanitize_members_key( $value ): string {
+	$previous = causefolk_embed_members_key();
+	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- options.php verified the settings nonce before calling this.
+	if ( ! empty( $_POST['causefolk_embed_members_key_remove'] ) ) {
+		return '';
+	}
+	$value = trim( is_string( $value ) ? $value : '' );
+	if ( '' === $value ) {
+		return $previous;
+	}
+	if ( ! preg_match( CAUSEFOLK_EMBED_MEMBERS_KEY_PATTERN, $value ) ) {
+		add_settings_error( 'causefolk_embed_members_key', 'causefolk_embed_members_key_invalid', __( 'That is not a members key. Copy it again from Settings in your Causefolk admin: it starts with cfpass_.', 'causefolk-embed' ) );
+		return $previous;
+	}
+	return $value;
+}
+
+/** A checkbox setting: '1' when ticked, '' otherwise. */
+function causefolk_embed_sanitize_checkbox( $value ): string {
+	return empty( $value ) ? '' : '1';
+}
+
+/** Page IDs as typed ("7, 12") to a clean comma-separated list of positive numbers without repeats. */
+function causefolk_embed_sanitize_page_ids( $value ): string {
+	$ids = array();
+	foreach ( explode( ',', is_string( $value ) ? $value : '' ) as $part ) {
+		$part = trim( $part );
+		if ( '' !== $part && ctype_digit( $part ) && (int) $part > 0 ) {
+			$ids[ (int) $part ] = (int) $part;
+		}
+	}
+	return implode( ',', $ids );
+}
+
 function causefolk_embed_register_settings(): void {
+	register_setting(
+		'causefolk_embed',
+		'causefolk_embed_members_key',
+		array(
+			'type'              => 'string',
+			'default'           => '',
+			'sanitize_callback' => 'causefolk_embed_sanitize_members_key',
+			'show_in_rest'      => false,
+		)
+	);
+	foreach ( array( 'causefolk_embed_members_logged_in', 'causefolk_embed_members_password_pages' ) as $checkbox ) {
+		register_setting(
+			'causefolk_embed',
+			$checkbox,
+			array(
+				'type'              => 'string',
+				'default'           => '',
+				'sanitize_callback' => 'causefolk_embed_sanitize_checkbox',
+			)
+		);
+	}
+	register_setting(
+		'causefolk_embed',
+		'causefolk_embed_members_page_ids',
+		array(
+			'type'              => 'string',
+			'default'           => '',
+			'sanitize_callback' => 'causefolk_embed_sanitize_page_ids',
+		)
+	);
 	register_setting(
 		'causefolk_embed',
 		'causefolk_embed_org_slug',
@@ -482,6 +662,7 @@ function causefolk_embed_render_settings_page(): void {
 	$blog_url      = causefolk_embed_service_url( '/blog' );
 	$lang_value    = causefolk_embed_language( get_option( 'causefolk_embed_lang', '' ) );
 	$scheme_value  = (string) get_option( 'causefolk_embed_root_scheme', 'auto' );
+	$has_key       = '' !== causefolk_embed_members_key();
 	?>
 	<div class="wrap">
 		<h1><?php echo causefolk_embed_mark_svg(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a constant SVG the plugin defines. ?><?php echo esc_html( get_admin_page_title() ); ?></h1>
@@ -530,6 +711,44 @@ function causefolk_embed_render_settings_page(): void {
 										<option value="http" <?php selected( $scheme_value, 'http' ); ?>>http</option>
 									</select>
 									<p class="description"><?php echo esc_html__( 'Leave on Automatic. Choose https only when embedding a local development server inside an https site.', 'causefolk-embed' ); ?></p>
+								</td>
+							</tr>
+						</table>
+						<h2><?php echo esc_html__( 'Members-only opportunities', 'causefolk-embed' ); ?></h2>
+						<p><?php echo esc_html__( 'In Causefolk you can mark an opportunity "Members only". It then shows only inside this embed, and only to the visitors this site says are members. Everyone else sees your public opportunities, as before.', 'causefolk-embed' ); ?></p>
+						<table class="form-table" role="presentation">
+							<tr>
+								<th scope="row"><label for="causefolk_embed_members_key"><?php echo esc_html__( 'Members key', 'causefolk-embed' ); ?></label></th>
+								<td>
+									<input name="causefolk_embed_members_key" id="causefolk_embed_members_key" type="password" class="regular-text" value="" autocomplete="new-password" spellcheck="false" aria-describedby="causefolk_embed_members_key_help" />
+									<p class="description" id="causefolk_embed_members_key_help">
+										<?php
+										echo esc_html(
+											$has_key
+												? __( 'A key is saved. It is not shown again. Paste a new key to replace it, or leave this empty to keep it.', 'causefolk-embed' )
+												: __( 'No key saved. An owner creates it in your Causefolk admin under Settings, in the "Members-only opportunities" card, and pastes it here.', 'causefolk-embed' )
+										);
+										?>
+									</p>
+									<?php if ( $has_key ) : ?>
+										<label><input name="causefolk_embed_members_key_remove" type="checkbox" value="1" /> <?php echo esc_html__( 'Remove the saved key', 'causefolk-embed' ); ?></label>
+									<?php endif; ?>
+								</td>
+							</tr>
+							<tr>
+								<th scope="row"><?php echo esc_html__( 'Who is a member', 'causefolk-embed' ); ?></th>
+								<td>
+									<fieldset>
+										<legend class="screen-reader-text"><?php echo esc_html__( 'Who is a member', 'causefolk-embed' ); ?></legend>
+										<p><label><input name="causefolk_embed_members_logged_in" type="checkbox" value="1" <?php checked( get_option( 'causefolk_embed_members_logged_in', '' ), '1' ); ?> /> <?php echo esc_html__( 'Anyone logged in to this site', 'causefolk-embed' ); ?></label></p>
+										<p><label><input name="causefolk_embed_members_password_pages" type="checkbox" value="1" <?php checked( get_option( 'causefolk_embed_members_password_pages', '' ), '1' ); ?> /> <?php echo esc_html__( 'Visitors who entered the password of a password-protected page that holds the embed', 'causefolk-embed' ); ?></label></p>
+										<p>
+											<label for="causefolk_embed_members_page_ids"><?php echo esc_html__( 'Everyone who can see the embed on these pages (page IDs, separated by commas)', 'causefolk-embed' ); ?></label><br />
+											<input name="causefolk_embed_members_page_ids" id="causefolk_embed_members_page_ids" type="text" class="regular-text" value="<?php echo esc_attr( (string) get_option( 'causefolk_embed_members_page_ids', '' ) ); ?>" inputmode="numeric" aria-describedby="causefolk_embed_members_page_ids_help" />
+										</p>
+										<p class="description" id="causefolk_embed_members_page_ids_help"><?php echo esc_html__( 'List a page only when another plugin already limits it to your members. On a page anyone can open, every visitor would count as a member.', 'causefolk-embed' ); ?></p>
+									</fieldset>
+									<p class="description"><?php echo esc_html__( 'Pages shown to members are marked as not cacheable. If your host caches pages for logged-out visitors, ask it to skip the members pages.', 'causefolk-embed' ); ?></p>
 								</td>
 							</tr>
 						</table>
@@ -585,6 +804,10 @@ function causefolk_embed_uninstall(): void {
 	delete_option( 'causefolk_embed_root_domain' );
 	delete_option( 'causefolk_embed_root_scheme' );
 	delete_option( 'causefolk_embed_lang' );
+	delete_option( 'causefolk_embed_members_key' );
+	delete_option( 'causefolk_embed_members_logged_in' );
+	delete_option( 'causefolk_embed_members_password_pages' );
+	delete_option( 'causefolk_embed_members_page_ids' );
 	delete_metadata( 'user', 0, 'causefolk_embed_notice_dismissed', '', true );
 }
 register_uninstall_hook( __FILE__, 'causefolk_embed_uninstall' );
