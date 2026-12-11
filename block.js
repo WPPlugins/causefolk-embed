@@ -53,6 +53,19 @@
 							onChange: function ( value ) {
 								setAttributes( { lang: value } );
 							},
+						} ),
+						el( SelectControl, {
+							label: __( 'First view', 'causefolk-embed' ),
+							help: __( 'What visitors see first in the list of causes. They can still switch between the list and the calendar. For a single cause, it is where "All opportunities" leads.', 'causefolk-embed' ),
+							value: attributes.view,
+							options: [
+								{ label: __( 'Same as in Causefolk', 'causefolk-embed' ), value: '' },
+								{ label: __( 'List of causes', 'causefolk-embed' ), value: 'list' },
+								{ label: __( 'Calendar of shifts', 'causefolk-embed' ), value: 'calendar' },
+							],
+							onChange: function ( value ) {
+								setAttributes( { view: value } );
+							},
 						} )
 					)
 				),

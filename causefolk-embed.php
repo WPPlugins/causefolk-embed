@@ -3,7 +3,7 @@
  * Plugin Name:       Causefolk Embed
  * Plugin URI:        https://causefolk.com/blog/signups-on-your-own-website
  * Description:       Put your Causefolk shift sign-up on any page of your site with a block or a shortcode. Your folk sign up without leaving your website.
- * Version:           2.2.2
+ * Version:           2.3.0
  * Requires at least: 6.4
  * Requires PHP:      8.0
  * Author:            Causefolk
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /** The plugin's version, also the cache-busting version of the block's editor script; keep it equal to the header's. */
-const CAUSEFOLK_EMBED_VERSION             = '2.2.2';
+const CAUSEFOLK_EMBED_VERSION             = '2.3.0';
 /** The production root domain of the Causefolk service. The Root domain setting overrides it (staging, self-hosted, local development). */
 const CAUSEFOLK_EMBED_DEFAULT_ROOT_DOMAIN = 'causefolk.com';
 const CAUSEFOLK_EMBED_DEV_ROOT_HOSTNAME   = 'localtest.me';
@@ -30,6 +30,8 @@ const CAUSEFOLK_EMBED_SLUG_PATTERN        = '/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9
 const CAUSEFOLK_EMBED_UUID_PATTERN        = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
 const CAUSEFOLK_EMBED_ACCENT_PATTERN      = '/^#[0-9a-f]{6}$/i';
 const CAUSEFOLK_EMBED_LANGUAGES           = array( 'en', 'es' );
+/** The views the list of causes can open on. */
+const CAUSEFOLK_EMBED_VIEWS               = array( 'list', 'calendar' );
 const CAUSEFOLK_EMBED_HOST_PATTERN        = '/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?::\d{1,5})?$/';
 const CAUSEFOLK_EMBED_MENU_SLUG           = 'causefolk-embed';
 
@@ -124,17 +126,28 @@ function causefolk_embed_language( $value ): string {
 	return in_array( $lang, CAUSEFOLK_EMBED_LANGUAGES, true ) ? $lang : '';
 }
 
+/**
+ * A view the list of causes can open on (`list`, `calendar`), lowercased and trimmed, or '' for
+ * anything else (the embed then opens on the view chosen in the organization's Causefolk settings).
+ */
+function causefolk_embed_view( $value ): string {
+	$view = strtolower( trim( is_string( $value ) ? $value : '' ) );
+	return in_array( $view, CAUSEFOLK_EMBED_VIEWS, true ) ? $view : '';
+}
+
 /* ---------------------------------------------------------------------------------------------
  * Renderer (shared by the shortcode and the block)
  * ------------------------------------------------------------------------------------------- */
 
 /**
  * The embed `<script>` tag for the configured organization. Invalid `opportunity` / `accent` /
- * `lang` values are dropped silently. Returns '' when no organization slug is configured. The
+ * `lang` / `view` values are dropped silently. Returns '' when no organization slug is configured. The
  * language is the shortcode's or block's `lang` when valid, else the Language setting, else none
- * (the organization's volunteer language applies).
+ * (the organization's volunteer language applies). `view` is the view the list of causes opens on
+ * (for a single cause, the view its "All opportunities" link opens); none leaves it to the
+ * organization's Causefolk settings.
  *
- * @param array $args Optional `opportunity` (UUID), `accent` (#rrggbb) and `lang` (en, es).
+ * @param array $args Optional `opportunity` (UUID), `accent` (#rrggbb), `lang` (en, es) and `view` (list, calendar).
  */
 function causefolk_embed_render_snippet( array $args ): string {
 	$slug = causefolk_embed_org_slug();
@@ -152,6 +165,7 @@ function causefolk_embed_render_snippet( array $args ): string {
 	if ( '' === $lang ) {
 		$lang = causefolk_embed_language( get_option( 'causefolk_embed_lang', '' ) );
 	}
+	$view = causefolk_embed_view( $args['view'] ?? '' );
 
 	$attributes = array(
 		'src="' . esc_url( causefolk_embed_service_url( '/embed.js' ) ) . '"',
@@ -166,6 +180,9 @@ function causefolk_embed_render_snippet( array $args ): string {
 	if ( '' !== $lang ) {
 		$attributes[] = 'data-lang="' . esc_attr( $lang ) . '"';
 	}
+	if ( '' !== $view ) {
+		$attributes[] = 'data-view="' . esc_attr( $view ) . '"';
+	}
 
 	return '<script ' . implode( ' ', $attributes ) . '></script>';
 }
@@ -174,13 +191,14 @@ function causefolk_embed_render_snippet( array $args ): string {
  * Shortcode and block
  * ------------------------------------------------------------------------------------------- */
 
-/** [causefolk_embed opportunity="" accent="" lang=""] */
+/** [causefolk_embed opportunity="" accent="" lang="" view=""] */
 function causefolk_embed_shortcode( $atts ): string {
 	$atts = shortcode_atts(
 		array(
 			'opportunity' => '',
 			'accent'      => '',
 			'lang'        => '',
+			'view'        => '',
 		),
 		$atts,
 		'causefolk_embed'
@@ -522,9 +540,10 @@ function causefolk_embed_render_settings_page(): void {
 					<h2><?php echo esc_html__( 'Place it on a page', 'causefolk-embed' ); ?></h2>
 					<p><?php echo esc_html__( 'Add the "Causefolk Embed" block where the list of causes should appear, or paste the shortcode:', 'causefolk-embed' ); ?></p>
 					<code class="causefolk-embed-code">[causefolk_embed]</code>
-					<p><?php echo esc_html__( 'Show one cause only, change the accent color, or open in Spanish:', 'causefolk-embed' ); ?></p>
+					<p><?php echo esc_html__( 'Show one cause only, change the accent color, open in Spanish, or open on the calendar:', 'causefolk-embed' ); ?></p>
 					<code class="causefolk-embed-code">[causefolk_embed opportunity="00000000-0000-0000-0000-000000000000" accent="#ff6a3d" lang="es"]</code>
-					<p class="description"><?php echo esc_html__( 'opportunity is the ID shown in the "Embed this opportunity" card on that opportunity\'s page in your Causefolk admin; accent is a #rrggbb color; lang is en or es and overrides the Language setting. Invalid values are ignored.', 'causefolk-embed' ); ?></p>
+					<code class="causefolk-embed-code">[causefolk_embed view="calendar"]</code>
+					<p class="description"><?php echo esc_html__( 'opportunity is the ID shown in the "Embed this opportunity" card on that opportunity\'s page in your Causefolk admin; accent is a #rrggbb color; lang is en or es and overrides the Language setting; view is list or calendar, the view the list of causes opens on, and overrides the one chosen in your Causefolk settings. Invalid values are ignored.', 'causefolk-embed' ); ?></p>
 				</div>
 			</div>
 			<aside class="causefolk-embed-panel" aria-labelledby="causefolk-embed-panel-heading">

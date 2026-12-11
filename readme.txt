@@ -4,7 +4,7 @@ Tags: volunteers, volunteer management, shifts, sign up, nonprofit
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 2.2.2
+Stable tag: 2.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,7 +17,7 @@ Put your Causefolk shift sign-up on any page of your site. Your folk sign up for
 **What the plugin does**
 
 * Adds a "Causefolk Embed" block and a `[causefolk_embed]` shortcode that show your causes and their shifts, with sign-up, on any page or post.
-* Shows one cause only when you want a dedicated page (`opportunity="…"`), matches your accent color (`accent="#rrggbb"`), and opens in English or Spanish (`lang="en|es"`).
+* Shows one cause only when you want a dedicated page (`opportunity="…"`), matches your accent color (`accent="#rrggbb"`), opens in English or Spanish (`lang="en|es"`), and opens on the list of causes or on a calendar of shifts (`view="list|calendar"`).
 * Keeps a short settings page under **Causefolk** in your admin menu, with links to your Causefolk dashboard and portal once you enter your organization slug.
 
 **What Causefolk does for you**
@@ -60,6 +60,10 @@ From the Settings page of your Causefolk admin, which shows the embed snippet; t
 
 Yes. Use the block's "Opportunity ID" field or `[causefolk_embed opportunity="…"]` with the ID shown in the "Embed this opportunity" card on that opportunity's page in your Causefolk admin.
 
+= Can the embed open on a calendar? =
+
+Yes. Visitors can always switch between the list of causes and a calendar of shifts. To open on the calendar, choose "Calendar of shifts" under "First view" in the block's sidebar, or use `[causefolk_embed view="calendar"]`. Left alone, the embed opens on the view chosen in your Causefolk admin, under Settings.
+
 = Does the embed follow my site's language? =
 
 The Language setting chooses the language the embed opens in: English, Spanish, or the volunteer language set in Causefolk. The block and the shortcode can override it per page. Visitors can always switch language inside the embed.
@@ -81,6 +85,9 @@ The plugin itself collects nothing: it stores four settings in your WordPress da
 5. The Plugins screen with the Settings and View details links.
 
 == Changelog ==
+
+= 2.3.0 =
+* First view: a "First view" option on the block and a `view` attribute on the shortcode (`list` or `calendar`) choose whether the list of causes opens on the list or on the calendar of shifts. Left alone, the embed follows the view chosen in Causefolk.
 
 = 2.2.2 =
 * Updated the signup text for the new plans.

@@ -7,12 +7,13 @@
   "icon": "groups",
   "description": "Shows your Causefolk opportunities and shift sign-up.",
   "keywords": ["causefolk", "volunteers", "shifts", "opportunities"],
-  "version": "2.2.2",
+  "version": "2.3.0",
   "textdomain": "causefolk-embed",
   "attributes": {
     "opportunity": { "type": "string", "default": "" },
     "accent": { "type": "string", "default": "" },
-    "lang": { "type": "string", "default": "" }
+    "lang": { "type": "string", "default": "" },
+    "view": { "type": "string", "default": "" }
   },
   "supports": { "html": false },
   "editorScript": "causefolk_embed_block_editor"
